@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>HR Dashboard</title>
+<!-- Office.js: loaded when running inside Excel. Absent or failing offline, the pane falls back to demo data. -->
+<script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+<style>
+  :root{
+    --navy:#1c2f4b; --navy2:#16273e; --orange:#e8631c; --blue:#6fa8dc; --blued:#3d6e9e;
+    --ink:#23303f; --muted:#7a8794; --line:#e4e8ec; --card:#ffffff; --bg:#f3f5f8;
+    --pos:#6fa8dc; --neg:#e8631c;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;font-family:"Segoe UI",Arial,sans-serif;}
+  body{background:var(--bg);color:var(--ink);}
+  .wrap{max-width:1180px;margin:0 auto;padding:18px 16px 40px;}
+  header.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:10px;border-bottom:1px solid var(--line);padding-bottom:10px;}
+  h1{font-size:30px;font-weight:700;color:var(--navy2);letter-spacing:.3px;}
+  .updated{font-size:12px;color:var(--muted);margin-top:6px;font-weight:600;letter-spacing:.4px;}
+  .scope{text-align:right;}
+  .scope .label{font-size:13px;font-weight:700;color:var(--ink);}
+  .scope select{font-size:13px;padding:3px 6px;margin-left:6px;border:1px solid var(--line);border-radius:4px;background:#fff;color:var(--ink);}
+  .daterange{margin-top:8px;font-size:14px;font-weight:700;color:var(--ink);display:flex;align-items:center;gap:8px;justify-content:flex-end;}
+  .daterange svg{flex:0 0 auto;}
+  .kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-top:14px;border-radius:6px;overflow:hidden;box-shadow:0 1px 3px rgba(20,40,70,.12);}
+  .kpi{padding:18px 14px 14px;color:#fff;text-align:center;}
+  .kpi .v{font-size:30px;font-weight:700;}
+  .kpi .l{font-size:13px;opacity:.92;margin-top:4px;}
+  .kpi.blue{background:var(--blue);} .kpi.navy{background:var(--navy);} .kpi.orange{background:var(--orange);}
+  .kpis5{grid-template-columns:repeat(5,1fr);}
+  .kpis5 .kpi .v{font-size:22px;}
+  .grid{display:grid;grid-template-columns:3fr 2fr;gap:14px;margin-top:14px;}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin-top:14px;}
+  .card{background:var(--card);border-radius:6px;box-shadow:0 1px 3px rgba(20,40,70,.10);padding:14px;}
+  .card h2{font-size:16px;color:var(--navy2);}
+  .card .sub{font-size:12px;color:var(--muted);margin:2px 0 10px;}
+  table.mp{width:100%;border-collapse:collapse;font-size:13px;}
+  table.mp th{text-align:left;color:var(--muted);font-size:11.5px;font-weight:600;padding:6px 4px;border-bottom:1px solid var(--line);}
+  table.mp td{padding:6px 4px;border-bottom:1px solid #f0f2f5;}
+  table.mp td.num, table.mp th.num{text-align:right;}
+  .chip{display:inline-block;min-width:52px;text-align:center;color:#fff;font-weight:700;font-size:12px;padding:2px 6px;border-radius:3px;}
+  .chip.pos{background:var(--pos);} .chip.neg{background:var(--neg);}
+  td.start{background:#d8e7f7;font-weight:700;text-align:right;}
+  tr.total td{font-weight:700;border-top:2px solid var(--line);}
+  .legend{display:flex;gap:14px;align-items:center;font-size:12px;color:var(--muted);margin-bottom:6px;flex-wrap:wrap;}
+  .legend .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:middle;}
+  .legend .dot{border-radius:50%;}
+  .bar-row{display:flex;align-items:center;gap:8px;margin:7px 0;font-size:12.5px;}
+  .bar-row .name{width:46px;color:var(--ink);font-weight:600;}
+  .bar-row .track{flex:1;display:flex;height:16px;background:#eef1f4;border-radius:2px;overflow:hidden;}
+  .bar-row .seg-navy{background:var(--navy);}
+  .bar-row .seg-orange{background:var(--orange);}
+  .bar-row .val{width:52px;text-align:right;color:var(--muted);font-weight:600;}
+  .toolbar{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap;}
+  button{background:var(--navy);color:#fff;border:0;border-radius:5px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;}
+  button.alt{background:#fff;color:var(--navy);border:1px solid var(--navy);}
+  button:hover{filter:brightness(1.08);}
+  #status{font-size:12.5px;color:var(--muted);}
+  #status.err{color:#b23b17;}
+  .foot{margin-top:18px;font-size:11.5px;color:var(--muted);text-align:center;}
+  @media (max-width:900px){ .grid,.grid3{grid-template-columns:1fr;} .kpis,.kpis5{grid-template-columns:repeat(2,1fr);} .kpis .kpi:last-child,.kpis5 .kpi:last-child{grid-column:1/-1;} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>HR Dashboard</h1>
+      <div class="updated" id="updated"></div>
+      <div class="toolbar">
+        <button id="btnSheet">Load data from this sheet</button>
+        <button class="alt" id="btnDemo">Reset to demo data</button>
+        <span id="status"></span>
+      </div>
+    </div>
+    <div class="scope">
+      <div class="label">Showing data for:
+        <select id="buFilter"><option value="">All Business Units</option></select>
+      </div>
+      <div class="daterange">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1c2f4b" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="16" y1="2" x2="16" y2="6"/></svg>
+        <span id="range"></span>
+      </div>
+    </div>
+  </header>
+
+  <section class="kpis" id="kpisTop"></section>
+
+  <section class="grid">
+    <div class="card">
+      <h2>Resigned vs Joined</h2>
+      <div class="sub">by Month &amp; Year</div>
+      <div class="legend">
+        <span><span class="sw dot" style="background:var(--blue)"></span>Net Joined</span>
+        <span><span class="sw" style="background:var(--navy2)"></span># Joined</span>
+        <span><span class="sw" style="background:var(--orange)"></span># Left</span>
+      </div>
+      <div id="combo"></div>
+    </div>
+    <div class="card">
+      <h2>Manpower</h2>
+      <div class="sub">by Month and BU</div>
+      <table class="mp">
+        <thead><tr><th>Business Unit</th><th class="num">Start</th><th>Trend</th><th class="num">Now</th><th class="num">% Change</th></tr></thead>
+        <tbody id="mp"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="kpis kpis5" id="kpisBottom" style="margin-top:14px;"></section>
+
+  <section class="grid3">
+    <div class="card">
+      <h2>Absent %</h2><div class="sub">by BU</div>
+      <div class="legend"><span><span class="sw dot" style="background:var(--navy)"></span>% Absent</span><span><span class="sw dot" style="background:var(--orange)"></span>% Leave</span></div>
+      <div id="absentBars"></div>
+    </div>
+    <div class="card">
+      <h2>Attrition %</h2><div class="sub">by BU</div>
+      <div id="attrBars" style="margin-top:10px;"></div>
+    </div>
+    <div class="card">
+      <h2>OT/Person/Day</h2><div class="sub">by BU</div>
+      <div id="otBars" style="margin-top:10px;"></div>
+    </div>
+  </section>
+
+  <div class="foot">HR Dashboard add-in &middot; demo build</div>
+</div>
+
+<script>
+"use strict";
+/* ---------------- Demo data (mirrors the reference dashboard shape) ---------------- */
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov"];
+const YEAR = 2023;
+
+const DEMO = {
+  months: MONTHS,
+  year: YEAR,
+  joined: [135,170,103, 96,103,140,144,117, 84, 92, 49],
+  left:   [140,127,111, 92,144,180,177,158,125,116, 57],
+  bus: [
+    {bu:"CCPL", start:141, now:  97, change:-31, absent:26, leave: 3, attrition:7.9, ot:0.00, trend:[141,138,132,129,124,118,112,105,101, 99, 97]},
+    {bu:"WDJM", start:868, now: 706, change:-19, absent: 5, leave: 3, attrition:4.7, ot:0.32, trend:[868,852,840,831,812,795,770,748,731,715,706]},
+    {bu:"WDM",  start:115, now: 160, change: 40, absent: 4, leave: 2, attrition:1.6, ot:0.12, trend:[115,118,122,126,131,136,141,146,151,156,160]},
+    {bu:"WDMB", start:216, now: 270, change: 25, absent:30, leave: 8, attrition:0.9, ot:0.00, trend:[216,221,227,232,238,244,250,256,261,266,270]},
+    {bu:"WDS",  start:186, now: 163, change:-12, absent: 3, leave: 1, attrition:3.3, ot:0.04, trend:[186,184,181,179,176,173,170,168,166,164,163]},
+    {bu:"WSDM", start:992, now:1044, change:  5, absent:15, leave: 5, attrition:4.2, ot:0.07, trend:[992,997,1003,1009,1015,1021,1026,1032,1036,1040,1044]}
+  ],
+  pctAbsent:11.02, pctLeave:4.53, pctAttrition:3.8, otAmount:"92.09K", otPerDay:"$0.15"
+};
+
+let MODEL = null; // working model rendered below
+
+/* ---------------- Small SVG helpers ---------------- */
+const NS = "http://www.w3.org/2000/svg";
+function el(tag, attrs, parent){ const n=document.createElementNS(NS,tag); for(const k in attrs) n.setAttribute(k,attrs[k]); if(parent) parent.appendChild(n); return n; }
+function fmt(n){ return n.toLocaleString("en-US"); }
+
+/* Combo chart: net-joined bars + joined/left lines */
+function drawCombo(host, m){
+  host.innerHTML="";
+  const W=560,H=270,padL=30,padR=10,top=18,baseline=205,barH=42,labelY=H-14;
+  const svg=el("svg",{viewBox:`0 0 ${W} ${H}`,width:"100%",style:"display:block"},host);
+  const n=m.months.length, step=(W-padL-padR)/n, cx=i=>padL+step*i+step/2;
+  const maxLine=Math.max(...m.joined,...m.left)*1.12;
+  const lineY=v=>baseline-8-(v/maxLine)*(baseline-top-14);
+  const maxNet=Math.max(...m.months.map((_,i)=>Math.abs(m.joined[i]-m.left[i])),1);
+
+  [0.25,0.5,0.75,1].forEach(f=>{ const y=lineY(maxLine*f/1.12*1.12); el("line",{x1:padL,y1:y,x2:W-padR,y2:y,stroke:"#eef1f4","stroke-width":1},svg); });
+  el("line",{x1:padL,y1:baseline,x2:W-padR,y2:baseline,stroke:"#d7dde3","stroke-width":1},svg);
+
+  for(let i=0;i<n;i++){
+    const net=m.joined[i]-m.left[i];
+    const h=Math.abs(net)/maxNet*barH;
+    el("rect",{x:cx(i)-step*0.28, y:net>=0?baseline-h:baseline+2, width:step*0.56, height:Math.max(h,2),
+      fill:net>=0?"var(--blue)":"var(--orange)", rx:1},svg);
+    const t=el("text",{x:cx(i), y:net>=0?baseline-h-4:baseline+h+13, "text-anchor":"middle","font-size":9.5,fill:"#8a94a0"},svg);
+    t.textContent=net;
+    const mo=el("text",{x:cx(i),y:labelY+12,"text-anchor":"middle","font-size":10.5,fill:"#8a94a0"},svg);
+    mo.textContent=m.months[i];
+  }
+  const yr=el("text",{x:(W)/2,y:labelY+26,"text-anchor":"middle","font-size":10,fill:"#aab3bd"},svg); yr.textContent=m.year;
+
+  function line(vals,color){
+    const pts=vals.map((v,i)=>`${cx(i)},${lineY(v)}`).join(" ");
+    el("polyline",{points:pts,fill:"none",stroke:color,"stroke-width":2.2,"stroke-linejoin":"round","stroke-linecap":"round"},svg);
+    vals.forEach((v,i)=>{
+      el("circle",{cx:cx(i),cy:lineY(v),r:3,fill:"#fff",stroke:color,"stroke-width":2},svg);
+      const t=el("text",{x:cx(i),y:lineY(v)-8,"text-anchor":"middle","font-size":9.5,fill:"#5b6672","font-weight":600},svg);
+      t.textContent=v;
+    });
+  }
+  line(m.joined,"#16273e");
+  line(m.left,"#e8631c");
+}
+
+function sparkline(vals,w,h,color){
+  const s=document.createElementNS(NS,"svg");
+  s.setAttribute("viewBox",`0 0 ${w} ${h}`); s.setAttribute("width",w); s.setAttribute("height",h);
+  const min=Math.min(...vals),max=Math.max(...vals),rng=(max-min)||1;
+  const pts=vals.map((v,i)=>`${(i/(vals.length-1))*(w-4)+2},${h-3-((v-min)/rng)*(h-6)}`).join(" ");
+  el("polyline",{points:pts,fill:"none",stroke:color||"#5b6672","stroke-width":1.6},s);
+  return s;
+}
+
+function barRows(host, rows, opts){
+  host.innerHTML="";
+  const max=Math.max(...rows.map(r=>r.total),0.0001);
+  rows.forEach(r=>{
+    const row=document.createElement("div"); row.className="bar-row";
+    row.innerHTML=`<span class="name">${r.name}</span>`;
+    const track=document.createElement("span"); track.className="track";
+    r.segs.forEach(s=>{
+      const seg=document.createElement("span");
+      seg.className=s.cls; seg.style.width=(s.v/max*100)+"%";
+      track.appendChild(seg);
+    });
+    row.appendChild(track);
+    const val=document.createElement("span"); val.className="val"; val.textContent=opts.fmt(r.total);
+    row.appendChild(val);
+    host.appendChild(row);
+  });
+}
+
+/* ---------------- Render ---------------- */
+function render(m, buFilter){
+  const now=new Date();
+  document.getElementById("updated").textContent =
+    "REPORT UPDATED ON: " + (now.getMonth()+1)+"/"+now.getDate()+"/"+now.getFullYear()+" "+
+    now.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",second:"2-digit"}).toUpperCase();
+  document.getElementById("range").textContent = `01 ${m.months[0]}, ${m.year} - 30 ${m.months[m.months.length-1]}, ${m.year}`;
+
+  const joinedTotal=m.joined.reduce((a,b)=>a+b,0), leftTotal=m.left.reduce((a,b)=>a+b,0), net=joinedTotal-leftTotal;
+  document.getElementById("kpisTop").innerHTML =
+    `<div class="kpi blue"><div class="v">${net>0?"+":""}${fmt(net)}</div><div class="l">Net Joined</div></div>
+     <div class="kpi navy"><div class="v">${fmt(joinedTotal)}</div><div class="l">JoinedCount</div></div>
+     <div class="kpi orange"><div class="v">${fmt(leftTotal)}</div><div class="l">LeftCount</div></div>`;
+
+  drawCombo(document.getElementById("combo"), m);
+
+  const mp=document.getElementById("mp"); mp.innerHTML="";
+  let tStart=0,tNow=0;
+  m.bus.forEach(b=>{
+    tStart+=b.start; tNow+=b.now;
+    const tr=document.createElement("tr");
+    const cls=b.change<0?"neg":"pos";
+    tr.innerHTML=`<td>${b.bu}</td><td class="start num">${fmt(b.start)}</td><td></td><td class="num">${fmt(b.now)}</td>
+      <td class="num"><span class="chip ${cls}">${b.change>0?"":""}${b.change}%</span></td>`;
+    tr.children[2].appendChild(sparkline(b.trend,90,22, b.change<0?"#8a94a0":"#5b6672"));
+    mp.appendChild(tr);
+  });
+  const tr=document.createElement("tr"); tr.className="total";
+  const tc=Math.round((tNow-tStart)/tStart*100);
+  tr.innerHTML=`<td>Total</td><td class="start num">${fmt(tStart)}</td><td></td><td class="num">${fmt(tNow)}</td>
+    <td class="num"><span class="chip ${tc<0?"neg":"pos"}">${tc}%</span></td>`;
+  tr.children[2].appendChild(sparkline(m.bus.map(b=>b.now),90,22,"#5b6672"));
+  mp.appendChild(tr);
+
+  document.getElementById("kpisBottom").innerHTML =
+    `<div class="kpi navy"><div class="v">${m.pctAbsent}%</div><div class="l">% Absent</div></div>
+     <div class="kpi orange"><div class="v">${m.pctLeave}%</div><div class="l">% Leave</div></div>
+     <div class="kpi navy"><div class="v">${m.pctAttrition}%</div><div class="l">% Attrition ActiveMP</div></div>
+     <div class="kpi navy"><div class="v">${m.otAmount}</div><div class="l">OT Amount</div></div>
+     <div class="kpi orange"><div class="v">${m.otPerDay}</div><div class="l">OT/Per/Day</div></div>`;
+
+  barRows(document.getElementById("absentBars"),
+    m.bus.map(b=>({name:b.bu,total:b.absent+b.leave,segs:[{v:b.absent,cls:"seg-navy"},{v:b.leave,cls:"seg-orange"}]})),
+    {fmt:v=>Math.round(v)+"%"});
+  barRows(document.getElementById("attrBars"),
+    m.bus.map(b=>({name:b.bu,total:b.attrition,segs:[{v:b.attrition,cls:"seg-navy"}]})),
+    {fmt:v=>v+"%"});
+  barRows(document.getElementById("otBars"),
+    m.bus.map(b=>({name:b.bu,total:b.ot,segs:[{v:b.ot,cls:"seg-orange"}]})),
+    {fmt:v=>"$"+v.toFixed(2)});
+
+  const sel=document.getElementById("buFilter");
+  if(sel.options.length<=1){
+    m.bus.forEach(b=>{ const o=document.createElement("option"); o.value=b.bu; o.textContent=b.bu; sel.appendChild(o); });
+  }
+  sel.value=buFilter||"";
+}
+
+/* BU filter: recompute headline numbers for one BU by scaling monthly rows is fake,
+   so the filter narrows the Manpower table + BU charts and keeps monthly chart global. */
+function applyFilter(bu){
+  if(!bu){ render(MODEL,""); return; }
+  const b=MODEL.bus.find(x=>x.bu===bu);
+  const sub=Object.assign({},MODEL,{bus:[b]});
+  render(sub,bu);
+}
+
+/* ---------------- Build model from sheet rows ----------------
+   Expected sheet "HRData" (or the used range of the active sheet) with header:
+   Month | BU | Joined | Left | AbsentPct | LeavePct | AttritionPct | OTPerDay
+   One row per BU per month. */
+function modelFromRows(rows){
+  if(!rows || rows.length<2) throw new Error("no rows");
+  const head=rows[0].map(h=>String(h||"").trim().toLowerCase());
+  const need=["month","bu","joined","left"];
+  const idx=need.map(k=>head.indexOf(k));
+  if(idx.some(i=>i<0)) throw new Error("missing columns: "+need.join(", "));
+  const opt=k=>head.indexOf(k);
+  const iAbs=opt("absentpct"), iLeave=opt("leavepct"), iAttr=opt("attritionpct"), iOt=opt("otperday");
+
+  const months=[], byMonth=new Map(), byBU=new Map();
+  for(let r=1;r<rows.length;r++){
+    const row=rows[r]; if(!row || row[idx[0]]==null) continue;
+    const mo=String(row[idx[0]]).slice(0,3);
+    const bu=String(row[idx[1]]||"").trim(); if(!bu) continue;
+    const j=Number(row[idx[2]])||0, l=Number(row[idx[3]])||0;
+    if(!byMonth.has(mo)){ byMonth.set(mo,{j:0,l:0}); months.push(mo); }
+    byMonth.get(mo).j+=j; byMonth.get(mo).l+=l;
+    if(!byBU.has(bu)) byBU.set(bu,{bu,joined:0,left:0,absent:0,leave:0,attr:0,ot:0,n:0});
+    const b=byBU.get(bu);
+    b.joined+=j; b.left+=l; b.n++;
+    if(iAbs>=0) b.absent+=Number(row[iAbs])||0;
+    if(iLeave>=0) b.leave+=Number(row[iLeave])||0;
+    if(iAttr>=0) b.attr+=Number(row[iAttr])||0;
+    if(iOt>=0) b.ot+=Number(row[iOt])||0;
+  }
+  if(months.length<2 || byBU.size===0) throw new Error("not enough data rows");
+
+  const bus=[...byBU.values()];
+  // Manpower start/now are approximated from join/leave flow around a fixed headcount scale.
+  const totalFlow=bus.reduce((a,b)=>a+b.joined+b.left,0)||1;
+  const HEADCOUNT=2500;
+  bus.forEach(b=>{
+    const share=(b.joined+b.left)/totalFlow;
+    b.now=Math.max(1,Math.round(HEADCOUNT*share + (b.joined-b.left)));
+    b.start=Math.max(1,b.now-(b.joined-b.left));
+    b.change=b.start?Math.round((b.now-b.start)/b.start*100):0;
+    const steps=months.length; b.trend=[];
+    for(let i=0;i<steps;i++) b.trend.push(Math.round(b.start+(b.now-b.start)*(i/(steps-1))));
+    b.absent=+(b.absent/b.n).toFixed(1); b.leave=+(b.leave/b.n).toFixed(1);
+    b.attrition=+(b.attr/b.n).toFixed(1); b.ot=+(b.ot/b.n).toFixed(2);
+  });
+
+  const joined=months.map(mo=>byMonth.get(mo).j), left=months.map(mo=>byMonth.get(mo).l);
+  const avg=(arr)=>arr.reduce((a,b)=>a+b,0)/(arr.length||1);
+  return {
+    months, year:new Date().getFullYear(), joined, left, bus,
+    pctAbsent:+avg(bus.map(b=>b.absent)).toFixed(2),
+    pctLeave:+avg(bus.map(b=>b.leave)).toFixed(2),
+    pctAttrition:+avg(bus.map(b=>b.attrition)).toFixed(1),
+    otAmount:(bus.reduce((a,b)=>a+b.ot,0)*bus.reduce((a,b)=>a+b.now,0)/1000).toFixed(2)+"K",
+    otPerDay:"$"+avg(bus.map(b=>b.ot)).toFixed(2)
+  };
+}
+
+/* ---------------- Office integration (optional at runtime) ---------------- */
+function setStatus(msg,isErr){ const s=document.getElementById("status"); s.textContent=msg; s.className=isErr?"err":""; }
+
+async function loadFromSheet(){
+  if(!inExcel()){ setStatus("Not inside Excel - showing demo data.",true); return; }
+  try{
+    await Excel.run(async (ctx)=>{
+      const sheets=ctx.workbook.worksheets;
+      let sheet=sheets.getItemOrNullObject("HRData");
+      sheet.load("isNullObject");
+      await ctx.sync();
+      let range;
+      if(!sheet.isNullObject){ range=sheet.getUsedRange(); }
+      else { range=sheets.getActiveWorksheet().getUsedRange(); }
+      range.load("values");
+      await ctx.sync();
+      if(!range || !range.values){ setStatus("The sheet is empty.",true); return; }
+      const model=modelFromRows(range.values);
+      MODEL=model;
+      render(MODEL,"");
+      setStatus("Loaded "+(range.values.length-1)+" rows from Excel.");
+    });
+  }catch(e){
+    setStatus("Could not read the sheet ("+(e&&e.message?e.message:e)+"). Expected columns: Month, BU, Joined, Left.",true);
+  }
+}
+
+document.getElementById("btnSheet").addEventListener("click",loadFromSheet);
+document.getElementById("btnDemo").addEventListener("click",()=>{ MODEL=DEMO; render(MODEL,""); setStatus("Demo data."); });
+document.getElementById("buFilter").addEventListener("change",e=>applyFilter(e.target.value));
+
+/* Boot */
+MODEL=JSON.parse(JSON.stringify(DEMO));
+render(MODEL,"");
+function inExcel(){ return typeof Office!=="undefined" && Office.context && Office.context.host; }
+if(inExcel()){
+  Office.onReady(()=>setStatus("Connected to Excel. Use 'Load data from this sheet'."));
+}else{
+  setStatus("Preview mode (demo data).");
+}
+</script>
+</body>
+</html>
